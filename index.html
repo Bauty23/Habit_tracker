@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Habit Tracker — Boceto</title>
+  <style>
+    :root{
+      --bg:#00000050;
+      --card:#ffffff;
+      --muted:#0356fc;
+      --glass: rgba(44, 13, 13, 0.171);
+      --radius:14px;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:#0f1724;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:28px}
+    .wrap{width:100%;max-width:720px}
+
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:34px;margin:0}
+    .add-btn{padding:10px 14px;border-radius:12px;border:1px solid rgba(0,0,0,0.06);background:transparent;cursor:pointer}
+
+    .card{background:var(--card);border-radius:var(--radius);padding:20px;box-shadow:0 8px 30px rgba(2,6,23,0.06)}
+
+    /* calendario semanal */
+    .week{display:flex;gap:12px;align-items:center;margin-bottom:18px}
+    .day{flex:1;text-align:center;padding:12px;border-radius:10px}
+    .day .weekday{font-weight:600}
+    .day .date{display:block;margin-top:6px;color:var(--muted)}
+    .day.today{border:1px solid rgba(15,23,36,0.06);background:linear-gradient(180deg,rgba(0,0,0,0.02),transparent)}
+
+    /* lista de hábitos */
+    .habits{display:flex;flex-direction:column;gap:12px;max-height:480px;overflow:auto;padding-right:6px}
+    .habit{display:flex;align-items:center;gap:14px;padding:14px;border-radius:12px;background:var(--glass)}
+    .color{width:44px;height:44px;border-radius:10px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;font-weight:700;color:white}
+    .h-name{flex:1}
+    .h-name .title{font-weight:700}
+    .h-name .meta{font-size:13px;color:var(--muted)}
+
+    .dots{display:flex;gap:8px;align-items:center}
+    .dot{width:18px;height:18px;border-radius:50%;background:rgba(15,23,36,0.08);display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .dot.done{box-shadow:inset 0 0 0 5px rgba(255,255,255,0.14)}
+
+    /* stats */
+    .stats{display:flex;gap:12px;margin-top:16px}
+    .stat{flex:1;background:transparent;padding:12px;border-radius:10px;text-align:center}
+    .stat strong{display:block;font-size:20px}
+
+    /* form modal simple */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.45);}
+    .modal.show{display:flex}
+    .panel{background:var(--card);padding:18px;border-radius:12px;width:100%;max-width:520px}
+    .field{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+    label{width:72px;color:var(--muted)}
+    input[type="text"], select, input[type="color"]{flex:1;padding:10px;border-radius:8px;border:1px solid rgba(2,6,23,0.06)}
+    .panel-actions{text-align:right}
+    .btn{padding:8px 12px;border-radius:8px;border:0;background:#000000;color:rgb(0, 0, 0);cursor:pointer}
+    .btn.ghost{background:transparent;color:#111827;border:1px solid rgba(2,6,23,0.06)}
+
+    footer{margin-top:12px;color:var(--muted);font-size:13px;text-align:center}
+
+    @media (max-width:640px){
+      .week{overflow:auto}
+      .day{min-width:72px}
+      .dots{gap:6px}
+      .dot{width:16px;height:16px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Habit Tracker</h1>
+      <button id="openAdd" class="add-btn">+ Añadir hábito</button>
+    </header>
+
+    <section class="card">
+      <div class="week" id="week"></div>
+
+      <div class="habits" id="habits"></div>
+
+      <div class="stats">
+        <div class="stat">
+          <small>Hábitos</small>
+          <strong id="totalHab">0</strong>
+        </div>
+        <div class="stat">
+          <small>Racha más larga</small>
+          <strong id="longest">0 días</strong>
+        </div>
+        <div class="stat">
+          <small>Consistencia (7d)</small>
+          <strong id="consistency">0%</strong>
+        </div>
+      </div>
+
+    </section>
+
+    <footer>Guardado localmente en tu navegador • Boceto funcional</footer>
+  </div>
+
+  <!-- Modal agregar hábito -->
+  <div class="modal" id="modal">
+    <div class="panel">
+      <h3>Añadir hábito</h3>
+      <form id="formAdd">
+        <div class="field">
+          <label>Nombre</label>
+          <input id="hname" type="text" placeholder="Ej: Leer 30 min" required />
+        </div>
+        <div class="field">
+          <label>Color</label>
+          <input id="hcolor" type="color" value="#34d399" />
+        </div>
+        <div class="field">
+          <label>Meta</label>
+          <select id="hmeta">
+            <option value="diario">Diario</option>
+            <option value="3xsem">3x por semana</option>
+            <option value="flex">Flexible</option>
+          </select>
+        </div>
+        <div class="panel-actions">
+          <button type="button" id="cancel" class="btn ghost">Cancelar</button>
+          <button class="btn" type="submit">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /* Estructura de datos:
+      habits = [ {id, name, color, meta, history: { 'YYYY-MM-DD': true, ... } } ]
+    */
+
+    const qs = (s)=>document.querySelector(s);
+    const weekEl = qs('#week');
+    const habitsEl = qs('#habits');
+    const modal = qs('#modal');
+    const openAdd = qs('#openAdd');
+    const cancel = qs('#cancel');
+    const formAdd = qs('#formAdd');
+
+    const totalHab = qs('#totalHab');
+    const longestEl = qs('#longest');
+    const consistencyEl = qs('#consistency');
+
+    // util
+    function todayDate(){
+      const d = new Date();
+      return d.toISOString().slice(0,10);
+    }
+    function dateToLabel(iso){
+      const d = new Date(iso);
+      return d.getDate();
+    }
+    function getWeekStart(date=new Date()){ // sunday start
+      const d = new Date(date);
+      const day = d.getDay();
+      d.setDate(d.getDate() - day);
+      d.setHours(0,0,0,0);
+      return d;
+    }
+    function isoForDays(offset){
+      const start = getWeekStart();
+      const d = new Date(start);
+      d.setDate(start.getDate() + offset);
+      return d.toISOString().slice(0,10);
+    }
+
+    // almacenamiento
+    const KEY = 'habit_v1';
+    function load(){
+      try{ const raw = localStorage.getItem(KEY); return raw? JSON.parse(raw): [] }catch(e){return []}
+    }
+    function save(){ localStorage.setItem(KEY, JSON.stringify(habits)); }
+
+    let habits = load();
+
+    // render semana
+    function renderWeek(){
+      weekEl.innerHTML='';
+      const weekdays = ['D','L','M','M','J','V','S'];
+      for(let i=0;i<7;i++){
+        const iso = isoForDays(i);
+        const day = document.createElement('div');
+        day.className='day' + (iso===todayDate()? ' today':'');
+        day.innerHTML = `<div class="weekday">${weekdays[new Date(iso).getDay()]}</div><div class="date">${dateToLabel(iso)}</div>`;
+        weekEl.appendChild(day);
+      }
+    }
+
+    // cálculos de métricas
+    function calcMetrics(){
+      const total = habits.length;
+      totalHab.textContent = total;
+
+      // longest streak across all habits (naive: compute longest consecutive trues in history for each habit)
+      let globalLongest = 0;
+      habits.forEach(h=>{
+        const days = Object.keys(h.history || {}).sort();
+        let best=0, cur=0, prev=null;
+        days.forEach(d=>{
+          if(!h.history[d]){ cur=0; prev=null; return; }
+          if(prev && (new Date(d) - new Date(prev) === 24*3600*1000)){
+            cur++;
+          } else { cur=1; }
+          best = Math.max(best, cur);
+          prev = d;
+        });
+        globalLongest = Math.max(globalLongest, best);
+      });
+      longestEl.textContent = globalLongest + ' días';
+
+      // consistency: percent of completed habit-days in last 7 days (across all habits)
+      const last7 = [];
+      for(let i=6;i>=0;i--){
+        const d = new Date(); d.setDate(d.getDate()-i); last7.push(d.toISOString().slice(0,10));
+      }
+      let totalSlots = 0, completed=0;
+      habits.forEach(h=>{
+        last7.forEach(day=>{
+          totalSlots++;
+          if(h.history && h.history[day]) completed++;
+        });
+      });
+      const pct = totalSlots? Math.round((completed/totalSlots)*100) : 0;
+      consistencyEl.textContent = pct + '%';
+    }
+
+    // render hábitos
+    function renderHabits(){
+      habitsEl.innerHTML='';
+      const weekDays = [];
+      for(let i=0;i<7;i++) weekDays.push(isoForDays(i));
+
+      habits.forEach(h => {
+        const row = document.createElement('div');
+        row.className='habit';
+        const colorDiv = document.createElement('div');
+        colorDiv.className='color'; colorDiv.style.background = h.color; colorDiv.textContent = h.name.charAt(0).toUpperCase();
+
+        const info = document.createElement('div');
+        info.className='h-name';
+        info.innerHTML = `<div class="title">${escapeHtml(h.name)}</div><div class="meta">${h.meta}</div>`;
+
+        const dots = document.createElement('div');
+        dots.className='dots';
+
+        weekDays.forEach(iso=>{
+          const d = document.createElement('div');
+          const done = !!(h.history && h.history[iso]);
+          d.className = 'dot' + (done? ' done':'');
+          d.title = iso;
+          d.style.background = done? h.color : 'rgba(15,23,36,0.06)';
+          d.addEventListener('click', ()=>{
+            toggleDay(h.id, iso);
+          });
+          dots.appendChild(d);
+        });
+
+        row.appendChild(colorDiv);
+        row.appendChild(info);
+        row.appendChild(dots);
+        habitsEl.appendChild(row);
+      });
+
+      calcMetrics();
+    }
+
+    // toggle
+    function toggleDay(id, iso){
+      const h = habits.find(x=>x.id===id);
+      if(!h) return;
+      h.history = h.history || {};
+      h.history[iso] = !h.history[iso];
+      // if false, delete key to keep history small
+      if(!h.history[iso]) delete h.history[iso];
+      save(); renderHabits();
+    }
+
+    // add habit
+    formAdd.addEventListener('submit', e=>{
+      e.preventDefault();
+      const name = qs('#hname').value.trim();
+      const color = qs('#hcolor').value;
+      const meta = qs('#hmeta').value;
+      if(!name) return;
+      const id = Date.now() + Math.floor(Math.random()*999);
+      habits.push({id,name,color,meta,history:{}});
+      save(); closeModal(); renderHabits(); formAdd.reset();
+    });
+
+    // helpers modal
+    openAdd.addEventListener('click', ()=>{ modal.classList.add('show'); });
+    cancel.addEventListener('click', ()=>{ closeModal(); });
+    modal.addEventListener('click', (e)=>{ if(e.target===modal) closeModal(); });
+    function closeModal(){ modal.classList.remove('show'); }
+
+    // escape
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(ch){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"})[ch];}); }
+
+    // init render
+    renderWeek(); renderHabits();
+
+    // small sample data if empty
+    if(habits.length===0){
+      habits = [
+        {id:1,name:'Ejercicio 20 min',color:'#34d399',meta:'Diario',history:{}},
+        {id:2,name:'Leer',color:'#fbbf24',meta:'Diario',history:{}},
+        {id:3,name:'Estudio',color:'#a78bfa',meta:'3x por semana',history:{}}
+      ];
+      // mark some random days for demo
+      const t = new Date();
+      for(let i=0;i<3;i++){
+        const d = new Date(); d.setDate(t.getDate()-i); const iso = d.toISOString().slice(0,10);
+        habits[0].history[iso]=true;
+        if(i%2===0) habits[1].history[iso]=true;
+      }
+      save(); renderHabits();
+    }
+
+  </script>
+</body>
+</html>
